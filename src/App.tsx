@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { loadState, saveState, subscribeToChanges } from './db';
 import {
   Plus, Trash2, AlertTriangle, Edit2, X, Users, TrendingUp,
   Save, Calendar, ChevronLeft, ChevronRight, ChevronDown, Settings,
@@ -192,7 +193,43 @@ export default function App(){
   const[jobModal,setJobModal]=useState(null);const[allocModal,setAllocModal]=useState(null);
   const[expanded,setExpanded]=useState({});const[utilG,setUtilG]=useState("week");const[pOff,setPOff]=useState(0);
   const[utilFR,setUtilFR]=useState("All");const[utilFS,setUtilFS]=useState("");
+  
+// ══ DATABASE PERSISTENCE ══
+const [loaded, setLoaded] = useState(false);
+const saveTimeout = useRef<any>(null);
 
+useEffect(() => {
+  loadState().then(saved => {
+    if (saved) {
+      if (saved.people) setPeople(saved.people);
+      if (saved.jobs) setJobs(saved.jobs);
+      if (saved.allocs) setAllocs(saved.allocs);
+      if (saved.brands) setBrands(saved.brands);
+      if (saved.roles) setRoles(saved.roles);
+      if (saved.pubHols) setPubHols(saved.pubHols);
+    }
+    setLoaded(true);
+  });
+  const channel = subscribeToChanges((data) => {
+    if (data.people) setPeople(data.people);
+    if (data.jobs) setJobs(data.jobs);
+    if (data.allocs) setAllocs(data.allocs);
+    if (data.brands) setBrands(data.brands);
+    if (data.roles) setRoles(data.roles);
+    if (data.pubHols) setPubHols(data.pubHols);
+  });
+  return () => { channel.unsubscribe(); };
+}, []);
+
+useEffect(() => {
+  if (!loaded) return;
+  if (saveTimeout.current) clearTimeout(saveTimeout.current);
+  saveTimeout.current = setTimeout(() => {
+    saveState({ people, jobs, allocs, brands, roles, pubHols });
+  }, 1000);
+}, [people, jobs, allocs, brands, roles, pubHols, loaded]);
+
+// ══ END PERSISTENCE ══
   const nid=(a)=>Math.max(0,...a.map(x=>x.id))+1;const togExp=(id)=>setExpanded(p=>({...p,[id]:!p[id]}));
 
   // Time-aware utilisation for current week — used by stat cards AND people table
